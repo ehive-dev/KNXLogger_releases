@@ -47,11 +47,14 @@ chmod 0644 "$work/$asset"
 apt-get -o DPkg::Lock::Timeout=120 update
 apt-get -o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold --fix-broken --no-remove --no-install-recommends -y install "$work/$asset"
 systemctl daemon-reload
+# The package starts the new version in postinst. An already active logger keeps running.
 systemctl enable --now "$UNIT"
-systemctl restart "$UNIT"
 for (( attempt=0; attempt<40; attempt++ )); do
-  if curl --max-time 5 -fsS "$HEALTH_URL" >/dev/null; then echo "Installiert: $APP_NAME $version (healthy @ $HEALTH_URL)"; exit 0; fi
-  sleep 1
+  if curl --max-time 5 -fs "$HEALTH_URL" >/dev/null; then
+    echo "Installiert: $APP_NAME $version (healthy @ $HEALTH_URL)"
+    exit 0
+  fi
+  if (( attempt < 39 )); then sleep 1; fi
 done
-echo "Healthcheck für $APP_NAME fehlgeschlagen." >&2
+echo "Healthcheck für $APP_NAME fehlgeschlagen ($HEALTH_URL)." >&2
 exit 1
